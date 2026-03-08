@@ -16,6 +16,7 @@ class ConvLayer(nn.Module):
         self.maxPool = nn.MaxPool1d(kernel_size=3, stride=2, padding=1)
 
     def forward(self, x):
+        # 先把时间维放到 Conv1d 的最后一维格式，再做下采样
         x = self.downConv(x.permute(0, 2, 1))
         x = self.norm(x)
         x = self.activation(x)
@@ -37,13 +38,16 @@ class EncoderLayer(nn.Module):
         self.activation = F.relu if activation == "relu" else F.gelu
 
     def forward(self, x, attn_mask=None, tau=None, delta=None):
+        # encoder 内部的注意力模块会继续把 tau/delta 传给底层 DSAttention
         new_x, attn = self.attention(
             x, x, x,
             attn_mask=attn_mask,
             tau=tau, delta=delta
         )
+        # 标准 Transformer 残差：attention 输出回加到输入上
         x = x + self.dropout(new_x)
 
+        # 后半段是 position-wise FFN，这里用 1x1 Conv 实现逐位置的两层 MLP
         y = x = self.norm1(x)
         y = self.dropout(self.activation(self.conv1(y.transpose(-1, 1))))
         y = self.dropout(self.conv2(y).transpose(-1, 1))
@@ -63,8 +67,10 @@ class Encoder(nn.Module):
         attns = []
         if self.conv_layers is not None:
             for i, (attn_layer, conv_layer) in enumerate(zip(self.attn_layers, self.conv_layers)):
+                # 只有第一层保留 delta，和论文实现保持一致，避免层层重复叠加位置偏置
                 delta = delta if i == 0 else None
                 x, attn = attn_layer(x, attn_mask=attn_mask, tau=tau, delta=delta)
+                # 部分模型会在注意力层之间插入卷积下采样，缩短序列长度
                 x = conv_layer(x)
                 attns.append(attn)
             x, attn = self.attn_layers[-1](x, tau=tau, delta=None)
@@ -96,19 +102,24 @@ class DecoderLayer(nn.Module):
         self.activation = F.relu if activation == "relu" else F.gelu
 
     def forward(self, x, cross, x_mask=None, cross_mask=None, tau=None, delta=None):
+        # 第一步是 decoder 自注意力：只能看见当前及之前位置
         x = x + self.dropout(self.self_attention(
             x, x, x,
             attn_mask=x_mask,
+            # decoder 的 self-attention 不使用 delta，只保留自回归掩码和 tau 缩放
             tau=tau, delta=None
         )[0])
         x = self.norm1(x)
 
+        # 第二步是 cross-attention：让 decoder 查询 encoder 编码后的历史上下文
         x = x + self.dropout(self.cross_attention(
             x, cross, cross,
             attn_mask=cross_mask,
+            # cross-attention 才需要把 encoder 侧学到的 delta 用进来
             tau=tau, delta=delta
         )[0])
 
+        # 最后接一层 FFN，增强每个时间位置上的非线性表征能力
         y = x = self.norm2(x)
         y = self.dropout(self.activation(self.conv1(y.transpose(-1, 1))))
         y = self.dropout(self.conv2(y).transpose(-1, 1))
@@ -131,5 +142,6 @@ class Decoder(nn.Module):
             x = self.norm(x)
 
         if self.projection is not None:
+            # 对 forecasting 来说，这里通常把 d_model 投影回真实输出维度 c_out
             x = self.projection(x)
         return x

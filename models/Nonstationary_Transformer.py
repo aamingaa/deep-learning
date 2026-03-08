@@ -31,7 +31,9 @@ class Projector(nn.Module):
         # stats: B x 1 x E
         # y:     B x O
         batch_size = x.shape[0]
+        # 先沿时间维做一次卷积压缩，把整段序列的信息汇总成 1 个“时间摘要”
         x = self.series_conv(x)  # B x 1 x E
+        # 再与统计量（均值或标准差）拼接，交给 MLP 学习非平稳校正因子
         x = torch.cat([x, stats], dim=1)  # B x 2 x E
         x = x.view(batch_size, -1)  # B x 2E
         y = self.backbone(x)  # B x O
@@ -106,6 +108,7 @@ class Model(nn.Module):
 
         self.tau_learner = Projector(enc_in=configs.enc_in, seq_len=configs.seq_len, hidden_dims=configs.p_hidden_dims,
                                      hidden_layers=configs.p_hidden_layers, output_dim=1)
+        # delta 为长度为 seq_len 的偏置序列，用来修正不同时间位置的注意力打分
         self.delta_learner = Projector(enc_in=configs.enc_in, seq_len=configs.seq_len,
                                        hidden_dims=configs.p_hidden_dims, hidden_layers=configs.p_hidden_layers,
                                        output_dim=configs.seq_len)
@@ -113,19 +116,20 @@ class Model(nn.Module):
     def forecast(self, x_enc, x_mark_enc, x_dec, x_mark_dec):
         x_raw = x_enc.clone().detach()
 
-        # Normalization
+        # 先做实例级标准化，缓解原始时间序列的分布漂移
         mean_enc = x_enc.mean(1, keepdim=True).detach()  # B x 1 x E
         x_enc = x_enc - mean_enc
         std_enc = torch.sqrt(torch.var(x_enc, dim=1, keepdim=True, unbiased=False) + 1e-5).detach()  # B x 1 x E
         x_enc = x_enc / std_enc
-        # B x S x E, B x 1 x E -> B x 1, positive scalar
+        # tau 是样本级缩放因子，后面会以乘法形式作用在 attention logits 上
         tau = self.tau_learner(x_raw, std_enc)
         threshold = 80.0
         tau_clamped = torch.clamp(tau, max=threshold)  # avoid numerical overflow
         tau = tau_clamped.exp()
-        # B x S x E, B x 1 x E -> B x S
+        # delta 是位置级偏置，后面会以加法形式作用在 attention logits 上
         delta = self.delta_learner(x_raw, mean_enc)
 
+        # decoder 只喂入已知历史(label_len)和待预测段的占位零张量，这是标准 seq2seq 预测写法
         x_dec_new = torch.cat([x_enc[:, -self.label_len:, :], torch.zeros_like(x_dec[:, -self.pred_len:, :])],
                               dim=1).to(x_enc.device).clone()
 
@@ -134,13 +138,14 @@ class Model(nn.Module):
 
         dec_out = self.dec_embedding(x_dec_new, x_mark_dec)
         dec_out = self.decoder(dec_out, enc_out, x_mask=None, cross_mask=None, tau=tau, delta=delta)
+        # 输出端恢复到原始数值尺度
         dec_out = dec_out * std_enc + mean_enc
         return dec_out
 
     def imputation(self, x_enc, x_mark_enc, x_dec, x_mark_dec, mask):
         x_raw = x_enc.clone().detach()
 
-        # Normalization
+        # 缺失值补全任务只使用有效位置(mask==1)来估计均值和方差
         mean_enc = torch.sum(x_enc, dim=1) / torch.sum(mask == 1, dim=1)
         mean_enc = mean_enc.unsqueeze(1).detach()
         x_enc = x_enc - mean_enc
@@ -166,7 +171,7 @@ class Model(nn.Module):
     def anomaly_detection(self, x_enc):
         x_raw = x_enc.clone().detach()
 
-        # Normalization
+        # 异常检测仍然沿用去均值/标准化，再交给 encoder 重建
         mean_enc = x_enc.mean(1, keepdim=True).detach()  # B x 1 x E
         x_enc = x_enc - mean_enc
         std_enc = torch.sqrt(torch.var(x_enc, dim=1, keepdim=True, unbiased=False) + 1e-5).detach()  # B x 1 x E
@@ -189,7 +194,7 @@ class Model(nn.Module):
     def classification(self, x_enc, x_mark_enc):
         x_raw = x_enc.clone().detach()
 
-        # Normalization
+        # 分类任务中也会估计 tau/delta，但最终只使用 encoder 表征做分类头
         mean_enc = x_enc.mean(1, keepdim=True).detach()  # B x 1 x E
         std_enc = torch.sqrt(
             torch.var(x_enc - mean_enc, dim=1, keepdim=True, unbiased=False) + 1e-5).detach()  # B x 1 x E
@@ -204,7 +209,7 @@ class Model(nn.Module):
         enc_out = self.enc_embedding(x_enc, None)
         enc_out, attns = self.encoder(enc_out, attn_mask=None, tau=tau, delta=delta)
 
-        # Output
+        # 将整段序列表征展平后送入线性分类器
         output = self.act(enc_out)  # the output transformer encoder/decoder embeddings don't include non-linearity
         output = self.dropout(output)
         output = output * x_mark_enc.unsqueeze(-1)  # zero-out padding embeddings

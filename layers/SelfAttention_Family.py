@@ -22,20 +22,24 @@ class DSAttention(nn.Module):
         _, S, _, D = values.shape
         scale = self.scale or 1. / sqrt(E)
 
+        # tau: 每个样本一个缩放系数，放大/缩小注意力分数的整体对比度
         tau = 1.0 if tau is None else tau.unsqueeze(
             1).unsqueeze(1)  # B x 1 x 1 x 1
+        # delta: 每个位置一个偏置项，补偿非平稳时间序列中的时序偏移
         delta = 0.0 if delta is None else delta.unsqueeze(
             1).unsqueeze(1)  # B x 1 x 1 x S
 
-        # De-stationary Attention, rescaling pre-softmax score with learned de-stationary factors
+        # 与普通点积注意力相比，这里在 softmax 前额外引入 tau 和 delta
         scores = torch.einsum("blhe,bshe->bhls", queries, keys) * tau + delta
 
         if self.mask_flag:
             if attn_mask is None:
+                # 自注意力默认使用因果 mask，保证预测时看不到未来位置
                 attn_mask = TriangularCausalMask(B, L, device=queries.device)
 
             scores.masked_fill_(attn_mask.mask, -np.inf)
 
+        # 先 softmax 再 dropout，是 Transformer 注意力里的标准做法
         A = self.dropout(torch.softmax(scale * scores, dim=-1))
         V = torch.einsum("bhls,bshd->blhd", A, values)
 
@@ -148,6 +152,7 @@ class ProbAttention(nn.Module):
         B, L_Q, H, D = queries.shape
         _, L_K, _, _ = keys.shape
 
+        # ProbAttention 的内部实现按 [B, H, L, D] 处理，因此先转置
         queries = queries.transpose(2, 1)
         keys = keys.transpose(2, 1)
         values = values.transpose(2, 1)
@@ -167,7 +172,7 @@ class ProbAttention(nn.Module):
         scale = self.scale or 1. / sqrt(D)
         if scale is not None:
             scores_top = scores_top * scale
-        # get the context
+        # 先构造一个初始上下文，再只对 top query 做精细更新，以降低复杂度
         context = self._get_initial_context(values, L_Q)
         # update the context with selected top_k queries
         context, attn = self._update_context(
@@ -196,6 +201,7 @@ class AttentionLayer(nn.Module):
         _, S, _ = keys.shape
         H = self.n_heads
 
+        # 先把 d_model 投影到多头空间，再 reshape 成 [B, L/S, H, head_dim]
         queries = self.query_projection(queries).view(B, L, H, -1)
         keys = self.key_projection(keys).view(B, S, H, -1)
         values = self.value_projection(values).view(B, S, H, -1)
@@ -208,6 +214,7 @@ class AttentionLayer(nn.Module):
             tau=tau,
             delta=delta
         )
+        # 多头结果拼回原始隐藏维度
         out = out.view(B, L, -1)
 
         return self.out_projection(out), attn

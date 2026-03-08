@@ -119,8 +119,10 @@ class DataEmbedding(nn.Module):
 
     def forward(self, x, x_mark):
         if x_mark is None:
+            # 没有时间戳特征时，仅使用数值 embedding + 位置编码
             x = self.value_embedding(x) + self.position_embedding(x)
         else:
+            # 常规时间序列任务会把数值、时间特征、位置编码三部分相加
             x = self.value_embedding(
                 x) + self.temporal_embedding(x_mark) + self.position_embedding(x)
         return self.dropout(x)
