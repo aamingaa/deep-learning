@@ -1,55 +1,57 @@
 import os
 import torch
-from models import Autoformer, Transformer, TimesNet, Nonstationary_Transformer, DLinear, FEDformer, \
-    Informer, LightTS, Reformer, ETSformer, Pyraformer, PatchTST, MICN, Crossformer, FiLM, iTransformer, \
-    Koopa, TiDE, FreTS, TimeMixer, TSMixer, SegRNN, MambaSimple, TemporalFusionTransformer, SCINet, PAttn, TimeXer, \
-    WPMixer, MultiPatchFormer, KANAD, MSGNet, TimeFilter, Sundial, TimeMoE, Chronos, Moirai, TiRex,\
-    TimesFM, Chronos2
+from models import iTransformer,Nonstationary_Transformer
+
+# from models import Autoformer, Transformer, TimesNet, Nonstationary_Transformer, DLinear, FEDformer, \
+#     Informer, LightTS, Reformer, ETSformer, Pyraformer, PatchTST, MICN, Crossformer, FiLM, iTransformer, \
+#     Koopa, TiDE, FreTS, TimeMixer, TSMixer, SegRNN, MambaSimple, TemporalFusionTransformer, SCINet, PAttn, TimeXer, \
+#     WPMixer, MultiPatchFormer, KANAD, MSGNet, TimeFilter, Sundial, TimeMoE, Chronos, Moirai, TiRex,\
+#     TimesFM, Chronos2
 
 
 class Exp_Basic(object):
     def __init__(self, args):
         self.args = args
         self.model_dict = {
-            'TimesNet': TimesNet,
-            'Autoformer': Autoformer,
-            'Transformer': Transformer,
+            # 'TimesNet': TimesNet,
+            # 'Autoformer': Autoformer,
+            # 'Transformer': Transformer,
             'Nonstationary_Transformer': Nonstationary_Transformer,
-            'DLinear': DLinear,
-            'FEDformer': FEDformer,
-            'Informer': Informer,
-            'LightTS': LightTS,
-            'Reformer': Reformer,
-            'ETSformer': ETSformer,
-            'PatchTST': PatchTST,
-            'Pyraformer': Pyraformer,
-            'MICN': MICN,
-            'Crossformer': Crossformer,
-            'FiLM': FiLM,
+            # 'DLinear': DLinear,
+            # 'FEDformer': FEDformer,
+            # 'Informer': Informer,
+            # 'LightTS': LightTS,
+            # 'Reformer': Reformer,
+            # 'ETSformer': ETSformer,
+            # 'PatchTST': PatchTST,
+            # 'Pyraformer': Pyraformer,
+            # 'MICN': MICN,
+            # 'Crossformer': Crossformer,
+            # 'FiLM': FiLM,
             'iTransformer': iTransformer,
-            'Koopa': Koopa,
-            'TiDE': TiDE,
-            'FreTS': FreTS,
-            'MambaSimple': MambaSimple,
-            'TimeMixer': TimeMixer,
-            'TSMixer': TSMixer,
-            'SegRNN': SegRNN,
-            'TemporalFusionTransformer': TemporalFusionTransformer,
-            "SCINet": SCINet,
-            'PAttn': PAttn,
-            'TimeXer': TimeXer,
-            'WPMixer': WPMixer,
-            'MultiPatchFormer': MultiPatchFormer,
-            'KANAD': KANAD,
-            'MSGNet': MSGNet,
-            'TimeFilter': TimeFilter,
-            'Sundial': Sundial,
-            'TimeMoE': TimeMoE,
-            'Chronos': Chronos,
-            'Moirai': Moirai,
-            'TiRex': TiRex,
-            'TimesFM': TimesFM,
-            'Chronos2': Chronos2
+            # 'Koopa': Koopa,
+            # 'TiDE': TiDE,
+            # 'FreTS': FreTS,
+            # 'MambaSimple': MambaSimple,
+            # 'TimeMixer': TimeMixer,
+            # 'TSMixer': TSMixer,
+            # 'SegRNN': SegRNN,
+            # 'TemporalFusionTransformer': TemporalFusionTransformer,
+            # "SCINet": SCINet,
+            # 'PAttn': PAttn,
+            # 'TimeXer': TimeXer,
+            # 'WPMixer': WPMixer,
+            # 'MultiPatchFormer': MultiPatchFormer,
+            # 'KANAD': KANAD,
+            # 'MSGNet': MSGNet,
+            # 'TimeFilter': TimeFilter,
+            # 'Sundial': Sundial,
+            # 'TimeMoE': TimeMoE,
+            # 'Chronos': Chronos,
+            # 'Moirai': Moirai,
+            # 'TiRex': TiRex,
+            # 'TimesFM': TimesFM,
+            # 'Chronos2': Chronos2
         }
         if args.model == 'Mamba':
             print('Please make sure you have successfully installed mamba_ssm')
