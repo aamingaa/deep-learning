@@ -4,3 +4,6 @@ mse:0.2996474504470825, mae:0.3492046594619751, dtw:Not calculated
 long_term_forecast_ETTh2_96_192_iTransformer_ETTh2_ftM_sl96_ll48_pl192_dm128_nh8_el2_dl1_df128_expand2_dc4_fc3_ebtimeF_dtTrue_Exp_0  
 mse:0.37943679094314575, mae:0.39779049158096313, dtw:Not calculated
 
+long_term_forecast_ETTh1_96_336_iTransformer_ETTh1_ftM_sl96_ll48_pl336_dm512_nh8_el2_dl1_df2048_expand2_dc4_fc1_ebtimeF_dtTrue_test_0  
+mse:0.4931837022304535, mae:0.46389997005462646, dtw:Not calculated
+

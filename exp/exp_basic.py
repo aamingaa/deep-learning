@@ -1,6 +1,6 @@
 import os
 import torch
-from models import iTransformer,Nonstationary_Transformer
+from models import iTransformer,Nonstationary_Transformer, PatchTST
 
 # from models import Autoformer, Transformer, TimesNet, Nonstationary_Transformer, DLinear, FEDformer, \
 #     Informer, LightTS, Reformer, ETSformer, Pyraformer, PatchTST, MICN, Crossformer, FiLM, iTransformer, \
@@ -23,7 +23,7 @@ class Exp_Basic(object):
             # 'LightTS': LightTS,
             # 'Reformer': Reformer,
             # 'ETSformer': ETSformer,
-            # 'PatchTST': PatchTST,
+            'PatchTST': PatchTST,
             # 'Pyraformer': Pyraformer,
             # 'MICN': MICN,
             # 'Crossformer': Crossformer,
